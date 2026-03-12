@@ -1,0 +1,464 @@
+// //移动逻辑在落地后的状态转换判断上有问题
+// fn handle_player_move2(
+//     mut events: EventWriter<PlayerRunEvent>,
+//     mut events2: EventWriter<PlayerJumpEvent>,
+//     mut player_query: Query<(
+//         &mut Sprite, 
+//         &mut Transform,
+//         &mut PlayerState, 
+//         &mut Velocity,
+//         &mut Lastlocy, 
+//         &mut Lastvy, 
+//         &mut KinematicCharacterController,
+//         ), With<Character>>,
+//     keyboard_input: Res<ButtonInput<KeyCode>>,
+//     source: Res<GlobalCharacterTextureAtlas>,
+//     mut collision_events: EventReader<CollisionEvent>,
+// ) {
+//     if player_query.is_empty() {
+//         return;
+//     }
+    
+//     //之后可以改为自定义的键位，数据存到configs中
+//     let (
+//         mut player, 
+//         mut transform,
+//         mut player_state,
+//         mut V,
+//         mut lasty, 
+//         mut lastvy, 
+//         mut controller
+//         ) = player_query.single_mut();
+//     let jump = keyboard_input.pressed(KeyCode::KeyW) || keyboard_input.pressed(KeyCode::Space);
+//     let left = keyboard_input.pressed(KeyCode::KeyA);
+//     let down = keyboard_input.pressed(KeyCode::KeyS);
+//     let right = keyboard_input.pressed(KeyCode::KeyD);
+//     //到边界的检测缺
+//     let mut delta = Vec2::ZERO;
+//     if left {
+//         // println!("left!");
+//         delta.x -= 0.5;
+//     }
+//     if right {
+//         // println!("right!");
+//         delta.x += 0.5;
+//     }
+//     //
+//     //test
+//     if down {
+//         println!("down");
+//         // delta.y -= 0.5;
+//     }
+//     if jump {
+//         // println!("jump!");
+//         match *player_state {
+//             PlayerState::Jump => {},
+//             _=> {
+//                 player.image = source.image_jump.clone();
+//                 player.texture_atlas = Some(TextureAtlas {
+//                     layout: source.lay_out_jump.clone(),
+//                     index: 0,
+//                 });
+//                 *player_state = PlayerState::Jump;
+//                 events2.send(PlayerJumpEvent);
+//                 V.0 = PLAYER_JUMP_SPEED;
+//                 delta.y = V.0;
+//                 V.0 -= PLAYER_GRAVITY;
+//             },
+//         };
+//     }
+//     //不主动在外面赋值的话当没有按键时translation会变为none导致错误
+//     controller.translation = Some(delta.clone() * PLAYER_SPEED);
+//     if delta.is_finite() && (jump || down || left || right) {
+//         match *player_state {
+//             PlayerState::Move =>{},
+//             PlayerState::Jump =>{},
+//             _ => {
+//                 player.image = source.image_move.clone();
+//                 player.texture_atlas = Some(TextureAtlas {
+//                     layout: source.lay_out_move.clone(),
+//                     index: 1,
+//                 });
+//                 *player_state = PlayerState::Move;
+//             },
+//         };
+//         events.send(PlayerRunEvent);
+        
+//     } else {
+//         match *player_state {
+//             PlayerState::Idle =>{},
+//             PlayerState::Jump =>{},
+//             _ => {
+//                 player.image = source.image_idle.clone();
+//                 player.texture_atlas = Some(TextureAtlas {
+//                     layout: source.lay_out_idle.clone(),
+//                     index: 1,
+//                 });
+//                 *player_state = PlayerState::Idle;
+//             },
+//         };
+//     }
+//     match *player_state {
+//         PlayerState::Jump => {
+//             if let Some(trans) = &mut controller.translation {
+//                 println!("trans{} ; last{} ; V{}", transform.translation.y, lasty.0, lastvy.0);
+//                 if (transform.translation.y - lasty.0).abs() < 0.01 && lastvy.0 < -5.0 {
+//                     V.0 = 0.0;
+//                     match *player_state {
+//                         PlayerState::Jump => {*player_state = PlayerState::Jumpover;},
+//                         _ => {},
+//                     }
+//                 }
+//                 else {
+//                     trans.y += V.0;
+//                     // println!("fall!!!,v={}",V.0);
+//                     V.0 -= PLAYER_GRAVITY;
+//                 }
+//             }
+//         },
+//         _ => {},
+//     }
+//     lasty.0 = transform.translation.y.clone();
+//     lastvy.0 = V.0;
+//     for collision_event in collision_events.read() {
+//         match collision_event {
+//             CollisionEvent::Started(entity1, entity2, _) => {
+//                 // V.0 = 0.0;
+//                 // match *player_state {
+//                 //     PlayerState::Jump => {*player_state = PlayerState::Jumpover;},
+//                 //     _ => {},
+//                 // }
+//                 // return;
+//             }
+//             CollisionEvent::Stopped(entity1, entity2, _) => {
+//                 println!("Collision stopped between {:?} and {:?}", entity1, entity2);
+                
+//                 // player.image = source.image_jump.clone();
+//                 // player.texture_atlas = Some(TextureAtlas {
+//                 //     layout: source.lay_out_jump.clone(),
+//                 //     index: 0,
+//                 // });
+//                 // *player_state = PlayerState::Jump;
+//                 // if let Some(trans) = &mut controller.translation {
+//                 //     trans.y += V.0;
+//                 // }
+//                 // // transform.translation.y += V.0;
+//                 // V.0 -= PLAYER_GRAVITY;
+//                 // return;
+//             }
+//         }
+//     }
+// }
+
+fn update_ui (
+    loc_query: Query<&Transform, (With<Camera2d>, Without<UI>, Without<Hurtui>)>,
+    // mut ui_query: Query<&mut Transform, (With<UI>, Without<Camera2d>, Without<Hurtui>)>,
+    mut hurtui_query: Query<&mut Transform, (With<Hurtui>, Without<Camera2d>, Without<UI>)>,
+) {
+    if loc_query.is_empty() {
+        return;
+    }
+    let loc = loc_query.single().translation.truncate();
+    // for mut trans in ui_query.iter_mut() {
+    //     trans.translation = Vec3::new(loc.x ,loc.y ,trans.translation.z) + UI_OFFSET;
+    // }
+    for mut trans in hurtui_query.iter_mut() {
+        trans.translation = Vec3::new(loc.x ,loc.y ,111.0);
+    }
+}
+
+// #[derive(Default, Debug, Clone, Reflect)]
+// #[reflect(Default, Debug)]
+// struct MyCustomPhysicsBackend;
+
+// // This one will just spawn an entity with a `MyCustomPhysicsComponent` Component,
+// // at the center of where the Tiled collider is.
+// impl TiledPhysicsBackend for MyCustomPhysicsBackend {
+//     fn spawn_colliders(
+//         &self,
+//         commands: &mut Commands,
+//         _tiled_map: &TiledMap,
+//         _filter: &TiledNameFilter,
+//         collider: &TiledCollider,
+//     ) -> Vec<TiledColliderSpawnInfos> {
+//         match collider {
+//             TiledCollider::Object {
+//                 layer_id: _,
+//                 object_id: _,
+//             } => {
+//                 vec![TiledColliderSpawnInfos {
+//                     name: String::from("Custom[Object]"),
+//                     entity: commands
+//                         .spawn(MyCustomPhysicsComponent(Color::from(BLUE)))
+//                         .id(),
+//                     transform: Transform::default(),
+//                 }]
+//             }
+//             TiledCollider::TilesLayer { layer_id: _ } => {
+//                 vec![TiledColliderSpawnInfos {
+//                     name: String::from("Custom[TilesLayer]"),
+//                     entity: commands
+//                         .spawn(MyCustomPhysicsComponent(Color::from(RED)))
+//                         .id(),
+//                     transform: Transform::default(),
+//                 }]
+//             }
+//         }
+//     }
+// }
+
+// // For debugging purpose, we will also add a 2D mesh where the collider is.
+// #[derive(Component)]
+// #[component(on_add = on_physics_component_added)]
+// struct MyCustomPhysicsComponent(pub Color);
+
+// fn on_physics_component_added(mut world: DeferredWorld, entity: Entity, _: ComponentId) {
+//     let color = world.get::<MyCustomPhysicsComponent>(entity).unwrap().0;
+//     let mesh = world
+//         .resource_mut::<Assets<Mesh>>()
+//         .add(Rectangle::from_length(32.));
+//     let material = world.resource_mut::<Assets<ColorMaterial>>().add(color);
+//     world
+//         .commands()
+//         .entity(entity)
+//         .insert((Mesh2d(mesh), MeshMaterial2d(material)));
+// }
+
+// fn statetransition(
+//     mut commands: Commands, 
+//     mut transition_query: Query<(&mut Transform, Entity), With<Transition>>,
+//     mut next_state: ResMut<NextState<GameState>>,
+// ) {
+//     if transition_query.is_empty() {
+//         return;
+//     }
+//     let (mut transform, e) = transition_query.single_mut();
+//     transform.translation.x += 20.0;
+//     if transform.translation.x == 400.0 {
+//         transform.translation.y -= 100.0;
+//         next_state.set(GameState::Home);
+//     }
+//     if transform.translation.x > 2400.0 {
+//         commands.entity(e).despawn_recursive();
+//     }
+// }
+
+
+    // commands.spawn((
+    //     ImageNode::new(image_menu.clone()),
+    //     Node {
+    //         width: Val::Percent(30.0),
+    //         height: Val::Percent(50.0),
+    //         position_type: PositionType::Absolute,
+    //         left: Val::Percent(35.0),
+    //         top: Val::Percent(25.0 +  40.0),
+    //         align_items: AlignItems::Center,
+    //         justify_content: JustifyContent::Center,
+    //         ..default()
+    //     },
+    //     PauseMenu::Body,))
+    // .with_child((
+    //         Text::new("Pause"),
+    //         TextFont {
+    //             font: font.clone(),
+    //             font_size: 45.0,
+    //             ..default()
+    //         },  
+    //         TextColor(Color::rgb(123.0, 0.0, 131.0)),
+    //         Node {
+    //             top: Val::Percent(0.0),
+    //             left: Val::Percent(40.0),
+    //             position_type: PositionType::Absolute,
+    //             ..Default::default()
+    //         }, 
+    // ))
+    // .with_child((
+    //     ImageNode::new(image_button.clone()),
+
+    //     Node {
+    //         width: Val::Percent(60.0),
+    //         height: Val::Percent(10.0),
+    //         top: Val::Percent(25.0),
+    //         left: Val::Percent(20.0),
+    //         align_items: AlignItems::Center,
+    //         position_type: PositionType::Absolute,
+    //         ..default()
+    //     },
+    //     Button,
+    // ))
+    // .with_child((
+    //     ImageNode::new(image_button.clone()),
+    //     // Text2d::new("back to main menu"),
+    //     // TextFont {
+    //     //         font: font.clone(),
+    //     //         font_size: 45.0,
+    //     //         ..default()
+    //     // },  
+    //     // TextColor(Color::rgb(123.0, 0.0, 131.0)),
+    //     Node {
+    //         width: Val::Percent(60.0),
+    //         height: Val::Percent(10.0),
+    //         top: Val::Percent(42.0),
+    //         left: Val::Percent(20.0),
+    //         align_items: AlignItems::Center,
+    //         position_type: PositionType::Absolute,
+    //         ..default()
+    //     },
+    //     Button,
+    // ));
+
+    // commands.spawn((
+    //     Sprite {
+    //         image: asset_server.load("BookMenu_List.png"),
+    //         ..Default::default()
+    //     },
+    //     Transform::from_scale(Vec3::splat(0.5)).with_translation(Vec3::new(loc.x, loc.y - 260.0, 100.0)),
+    //     PauseMenu::Body,
+    // ))
+    // .with_child((
+    //     Text2d::from("Pause"),
+    //     TextFont {
+    //         font: font.clone(),
+    //         font_size: 85.0,
+    //         ..default()
+    //     },  
+    //     TextColor(Color::rgb(0.0, 0.0, 0.0)),
+    //     Transform::from_translation(Vec3::new(0.0, 360.0, 1.0)),
+    // ))
+    // .with_child((
+    //     Sprite {
+    //         image: image_button.clone(),
+    //         ..Default::default()
+    //     },
+    //     Name::new("back to game"),
+    //     Transform::from_scale(Vec3::splat(1.0)).with_translation(Vec3::new(0.0, 240.0, 1.0)),
+    //     Button,
+    //     Node {
+    //         ..Default::default()
+    //     },
+    // ))
+    // .with_child((
+    //     Text2d::new("Back to game"),
+    //     TextFont {
+    //         font: font.clone(),
+    //         font_size: 45.0,
+    //         ..default()
+    //     }, 
+    //     TextColor(Color::rgb(0.0, 0.0, 0.0)),
+    //     Transform::from_translation(Vec3::new(0.0, 240.0, 2.0)),
+    // ))
+    // .with_child((
+    //     Sprite {
+    //         image: image_button.clone(),
+    //         ..Default::default()
+    //     },
+    //     Name::new("back to main menu"),
+    //     Transform::from_scale(Vec3::splat(1.0)).with_translation(Vec3::new(0.0, 100.0, 1.0)),
+    //     Button,
+    // ))
+    // .with_child((
+    //     Text2d::new("Back to main menu"),
+    //     TextFont {
+    //         font: font.clone(),
+    //         font_size: 45.0,
+    //         ..default()
+    //     }, 
+    //     TextColor(Color::rgb(0.0, 0.0, 0.0)),
+    //     Transform::from_translation(Vec3::new(0.0, 100.0, 2.0)),
+    // ));
+
+// fn handle_gun_fire(
+//     time: Res<Time>,
+//     mut commands: Commands,
+//     // asset_server: Res<AssetServer>,
+//     // mut texture_atlas_layouts: ResMut<Assets<TextureAtlasLayout>>,
+//     mut gun_query: Query<(&Transform, &mut GunTimer), (With<Gun>, Without<Character>)>,
+//     buff_query: Query<&Buff, (With<Character>, Without<Gun>)>,
+//     mouse_button_input: Res<ButtonInput<MouseButton>>,
+//     mut ew: EventWriter<PlayerFireEvent>,
+//     source: Res<GlobalCharacterTextureAtlas>,
+// ) {
+//     //枪的开火没法通用，ARISU的枪和子弹甚至有开火动画，而UTAHA居然用的不是枪
+//     //没法写通用的逻辑
+//     //后续考虑根据内存中的角色id判断角色，然后写不同的开火逻辑
+//     if gun_query.is_empty() {
+//         return;
+//     }
+//     let (gun_transform, mut gun_timer) = gun_query.single_mut();
+//     let gun_pos = gun_transform.translation.truncate();
+//     gun_timer.0.tick(time.delta());
+
+//     //如果tick在检测鼠标按键后就会出现单点不射击的情况
+//     if !mouse_button_input.pressed(MouseButton::Left) {
+//         return;
+//     }
+//     // println!("mouse pressed!");
+
+//     let mut rng = rand::rng();
+//     let bullet_direction = gun_transform.local_x();
+//     if gun_timer.0.elapsed_secs() >= BULLET_SPAWN_INTERVAL {
+//         gun_timer.0.reset();
+//         ew.send(PlayerFireEvent);
+
+//         //枪口焰动画
+//         // let layout_fire = TextureAtlasLayout::from_grid(UVec2::splat(32),5,1,None,None);
+//         commands.spawn((Sprite {
+//             image: source.image_gun_fire_effect.clone(),
+//             texture_atlas: Some(TextureAtlas {
+//                 layout: source.lay_out_gun_fire_effect.clone(),
+//                 index: 0,
+//             }),
+//             ..Default::default()
+//             },
+//             Transform{
+//                 translation: vec3(gun_pos.x + bullet_direction.x * 30.0, 
+//                                   gun_pos.y + bullet_direction.y * 30.0, 
+//                                   32.0),//深度要盖过枪
+//                 rotation: Quat::from_rotation_z(bullet_direction.y.atan2(bullet_direction.x)),
+//                 scale: Vec3::splat(2.5),
+//             },
+//             AnimationConfig::new(15),
+//             GunFire,
+//             Player,
+//             ));
+//         //子弹散布
+//         let dir = vec3(
+//             bullet_direction.x + rng.random_range(-0.1..0.1),
+//             bullet_direction.y + rng.random_range(-0.1..0.1),
+//             bullet_direction.z,
+//         );
+//         //子弹生成
+//         commands.spawn((
+//             Sprite {
+//                 image: source.image_bullet.clone(),
+//                 texture_atlas: Some(TextureAtlas {
+//                     layout: source.lay_out_bullet.clone(),
+//                     index: 0,
+//                 }),
+//                 ..default()
+//             },
+//             Transform {
+//                 translation: vec3(
+//                     gun_pos.x + bullet_direction.x * 80.0, 
+//                     gun_pos.y + bullet_direction.y * 80.0, 
+//                     1.0),
+//                 rotation: Quat::from_rotation_z(dir.y.atan2(dir.x)),
+//                 scale: Vec3::splat(2.5),
+//             },
+//             Player,
+//             Bullet,
+//             BulletDirection(dir),
+//             SpawnInstant(Instant::now()),
+//             //碰撞体
+//             Collider::cuboid(2.0, 1.0),
+
+//             RigidBody::Dynamic,
+//             GravityScale(0.0),
+//             ColliderMassProperties::Mass(1000.0),
+//             LockedAxes::ROTATION_LOCKED,
+//             // Sensor,
+//             // CollisionGroups::new(Group::GROUP_3, Group::GROUP_2),
+//             ActiveEvents::COLLISION_EVENTS,
+//         ));
+//     }
+// }
